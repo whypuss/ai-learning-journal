@@ -22,6 +22,7 @@ ai-learning-journal/
 | 日期 | 主題 | 關鍵標籤 | 筆記連結 | 對應實驗 |
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-02 | FAISS 向量檢索與 RAG 基礎實作 | `RAG` `FAISS` `Embedding` `Cosine` | [2026-12-02-faiss-rag.md](notes/2026-12-02-faiss-rag.md) | [01-faiss-rag](labs/01-faiss-rag/rag_faiss_demo.py) |
+| 2026-12-03 | RAG 向量檢索實驗室 Android APK | `RAG` `Android` `APK` `WebView` | [2026-12-03-rag-android-apk.md](notes/2026-12-03-rag-android-apk.md) | [02-rag-android-apk](labs/02-rag-android-apk/) |
 <!-- NOTES_INDEX_END -->
 
 ## ⚡ 快速新增一筆學習記錄

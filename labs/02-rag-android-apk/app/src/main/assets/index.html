@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RAG 向量實驗室</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --card: #131a30;
+    --card2: #19223f;
+    --border: #27335a;
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --ok: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  .header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 16, 32, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .title { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+  .badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    white-space: nowrap;
+  }
+  .tabs { display: flex; gap: 8px; margin-top: 10px; }
+  .tab {
+    flex: 1; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600;
+    text-align: center; cursor: pointer;
+  }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+    color: var(--text); border-color: var(--accent);
+  }
+  .container { padding: 14px 16px 36px; max-width: 720px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  textarea, input[type="text"], input[type="password"] {
+    width: 100%; background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-size: 14px; outline: none; font-family: inherit;
+  }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .btn {
+    width: 100%; padding: 11px 14px; border-radius: 10px; border: none;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+    margin-top: 10px;
+  }
+  .btn:active { opacity: 0.85; }
+  .btn-sub {
+    background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    margin-top: 8px; font-weight: 600;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    font-size: 12px; padding: 5px 10px; border-radius: 999px;
+    background: var(--card2); border: 1px solid var(--border); color: var(--accent);
+    cursor: pointer;
+  }
+  .answer-box {
+    background: rgba(52, 211, 153, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 12px; padding: 12px; font-size: 14px; white-space: pre-wrap;
+  }
+  .hit-card {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; margin-top: 8px;
+  }
+  .hit-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 6px; }
+  .hit-src { color: var(--accent); font-weight: 700; }
+  .hit-score { color: var(--ok); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar-bg { height: 5px; background: #0f172a; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #34d399); border-radius: 99px; }
+  .hit-text { font-size: 13px; color: #dbeafe; }
+  .slider-row { margin-bottom: 12px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .chunk-item {
+    background: var(--card2); border-left: 3px solid var(--accent2);
+    border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 13px;
+  }
+  .chunk-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  pre {
+    background: #090d1a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-size: 12px; color: #cbd5e1; overflow-x: auto; white-space: pre-wrap;
+  }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-top">
+      <div class="title">RAG 向量實驗室</div>
+      <div class="badge" id="statusBadge">載入中...</div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('query')">問答檢索</div>
+      <div class="tab" onclick="switchTab('docs')">知識切片</div>
+      <div class="tab" onclick="switchTab('settings')">參數設定</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Panel 1: Query -->
+    <div id="panel-query" class="panel active">
+      <div class="card">
+        <div class="label">輸入你的問題</div>
+        <textarea id="queryInput" rows="2" placeholder="例如：FAISS 怎麼計算餘弦相似度？"></textarea>
+        <div class="chips">
+          <div class="chip" onclick="quickAsk('FAISS 怎麼計算餘弦相似度？nlist 和 nprobe 是什麼？')">FAISS 餘弦與 IVF</div>
+          <div class="chip" onclick="quickAsk('RAG 的 chunk_size 和 chunk_overlap 建議怎麼設？')">Chunking 參數建議</div>
+          <div class="chip" onclick="quickAsk('怎麼減少 RAG 幻覺？')">減少幻覺</div>
+        </div>
+        <button class="btn" onclick="runSearch()">執行向量檢索與 RAG 問答</button>
+      </div>
+
+      <div class="card" id="resultCard" style="display:none;">
+        <div class="label">RAG 生成回答（<span id="genMode">離線抽取模式</span>）</div>
+        <div class="answer-box" id="answerBox"></div>
+
+        <div class="label" style="margin-top:14px;">Top-K 向量檢索命中（Cosine Similarity）</div>
+        <div id="hitsList"></div>
+
+        <details style="margin-top:12px;">
+          <summary class="muted" style="cursor:pointer;">檢視組裝後的 RAG Prompt</summary>
+          <pre id="promptPreview"></pre>
+        </details>
+      </div>
+    </div>
+
+    <!-- Panel 2: Docs & Chunks -->
+    <div id="panel-docs" class="panel">
+      <div class="card">
+        <div class="label">知識庫原文（可直接修改或貼上你的學習筆記）</div>
+        <textarea id="docsInput" rows="8" oninput="rebuildIndex()"></textarea>
+        <button class="btn btn-sub" onclick="resetDocs()">恢復預設 AI/FAISS 知識庫</button>
+      </div>
+      <div class="card">
+        <div class="label">切片結果預覽（共 <span id="chunkCount">0</span> 塊，每塊會轉為 <span id="dimLabel">384</span> 維向量）</div>
+        <div id="chunksList"></div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Settings -->
+    <div id="panel-settings" class="panel">
+      <div class="card">
+        <div class="slider-row">
+          <div class="slider-head"><span>切片大小 (chunk_size)</span><strong id="valChunkSize">110</strong></div>
+          <input type="range" id="rangeChunkSize" min="50" max="300" step="10" value="110" oninput="onParamChange()" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>切片重疊 (chunk_overlap)</span><strong id="valOverlap">20</strong></div>
+          <input type="range" id="rangeOverlap" min="0" max="80" step="5" value="20" oninput="onParamChange()" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>檢索數量 (top_k)</span><strong id="valTopK">3</strong></div>
+          <input type="range" id="rangeTopK" min="1" max="5" step="1" value="3" oninput="onParamChange()" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>最低相似度門檻 (threshold)</span><strong id="valThreshold">0.12</strong></div>
+          <input type="range" id="rangeThreshold" min="0" max="0.5" step="0.02" value="0.12" oninput="onParamChange()" />
+        </div>
+        <div class="muted">提示：調整 chunk_size / overlap 會即時重建向量索引；調整 top_k / threshold 會影響檢索召回與雜訊過濾。</div>
+      </div>
+
+      <div class="card">
+        <div class="label">選填：連接真實 LLM API（OpenAI 相容格式，僅存手機本地）</div>
+        <input type="text" id="apiUrl" placeholder="API URL（留空則用離線模式，如 https://api.openai.com/v1）" style="margin-bottom:8px;" onchange="saveApiCfg()" />
+        <input type="password" id="apiKey" placeholder="API Key（選填）" style="margin-bottom:8px;" onchange="saveApiCfg()" />
+        <input type="text" id="apiModel" placeholder="Model（預設 gpt-4o-mini）" onchange="saveApiCfg()" />
+      </div>
+    </div>
+  </div>
+
+<script>
+const DEFAULT_DOCS = `[faiss_guide.md]
+FAISS 是 Meta AI 開源的高效向量檢索庫，核心支援精確索引 IndexFlatL2 與 IndexFlatIP。
+將文本向量做 L2 歸一化（Normalize）後，IndexFlatIP 計算內積即完全等價於餘弦相似度 Cosine Similarity。
+當資料量超過十萬級時，可使用 IndexIVFFlat 先將向量聚類到 nlist 個桶中，查詢時僅掃描最近的 nprobe 個桶，大幅降低延遲。
+
+[rag_best_practices.md]
+RAG 檢索增強生成包含三個步驟：檢索 Retrieve、增強 Augment 與生成 Generate。
+切片參數 chunk_size 建議落在 100 到 400 字元之間，chunk_overlap 設為 10% 到 20% 以防關鍵句被截斷。
+檢索階段應設定 score_threshold 過濾低分雜訊，並在 Prompt 中強制要求模型只依據檢索資料回答以降低幻覺。`;
+
+const DIM = 384;
+let chunks = [];
+let vectors = [];
+
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function tokenize(text) {
+  const s = text.toLowerCase();
+  const tokens = [];
+  const words = s.match(/[a-z0-9_]+/g) || [];
+  tokens.push(...words);
+  const cjk = s.match(/[\u4e00-\u9fff]/g) || [];
+  for (let i = 0; i < cjk.length; i++) {
+    tokens.push(cjk[i]);
+    if (i + 1 < cjk.length) tokens.push(cjk[i] + cjk[i + 1]);
+  }
+  return tokens;
+}
+
+function embed(text) {
+  const vec = new Float32Array(DIM);
+  const toks = tokenize(text);
+  for (const tok of toks) {
+    const h = fnv1a(tok);
+    const idx = h % DIM;
+    const sign = (h & 1) === 0 ? 1 : -1;
+    vec[idx] += sign;
+  }
+  let norm = 0;
+  for (let i = 0; i < DIM; i++) norm += vec[i] * vec[i];
+  norm = Math.sqrt(norm);
+  if (norm > 1e-12) {
+    for (let i = 0; i < DIM; i++) vec[i] /= norm;
+  }
+  return vec;
+}
+
+function dot(a, b) {
+  let s = 0;
+  for (let i = 0; i < DIM; i++) s += a[i] * b[i];
+  return s;
+}
+
+function buildChunks(raw, size, overlap) {
+  const sections = raw.split(/\n(?=\[[^\]]+\])/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  const step = Math.max(10, size - overlap);
+  for (const sec of sections) {
+    let source = "notes.txt";
+    let body = sec;
+    const m = sec.match(/^\[([^\]]+)\]\s*([\s\S]*)$/);
+    if (m) { source = m[1]; body = m[2]; }
+    const cleaned = body.replace(/\s+/g, " ").trim();
+    if (!cleaned) continue;
+    let start = 0, idx = 0;
+    while (start < cleaned.length) {
+      const piece = cleaned.slice(start, start + size).trim();
+      if (piece) out.push({ source, idx, text: piece });
+      if (start + size >= cleaned.length) break;
+      start += step;
+      idx++;
+    }
+  }
+  return out;
+}
+
+function rebuildIndex() {
+  const size = parseInt(document.getElementById("rangeChunkSize").value, 10);
+  let overlap = parseInt(document.getElementById("rangeOverlap").value, 10);
+  if (overlap >= size) overlap = Math.max(0, size - 10);
+  const raw = document.getElementById("docsInput").value;
+  chunks = buildChunks(raw, size, overlap);
+  vectors = chunks.map(c => embed(c.text));
+
+  document.getElementById("statusBadge").textContent = `${chunks.length} 切片 · d=${DIM}`;
+  document.getElementById("chunkCount").textContent = chunks.length;
+
+  const list = document.getElementById("chunksList");
+  list.innerHTML = chunks.map((c, i) => `
+    <div class="chunk-item">
+      <div class="chunk-meta">#${i + 1} · ${c.source}#${c.idx} · ${c.text.length} 字元</div>
+      <div>${escapeHtml(c.text)}</div>
+    </div>
+  `).join("");
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function onParamChange() {
+  document.getElementById("valChunkSize").textContent = document.getElementById("rangeChunkSize").value;
+  document.getElementById("valOverlap").textContent = document.getElementById("rangeOverlap").value;
+  document.getElementById("valTopK").textContent = document.getElementById("rangeTopK").value;
+  document.getElementById("valThreshold").textContent = document.getElementById("rangeThreshold").value;
+  rebuildIndex();
+}
+
+function quickAsk(q) {
+  document.getElementById("queryInput").value = q;
+  runSearch();
+}
+
+async function runSearch() {
+  const q = document.getElementById("queryInput").value.trim();
+  if (!q) return;
+  const topK = parseInt(document.getElementById("rangeTopK").value, 10);
+  const threshold = parseFloat(document.getElementById("rangeThreshold").value);
+  const qVec = embed(q);
+
+  const scored = chunks.map((c, i) => ({ chunk: c, score: dot(qVec, vectors[i]) }))
+    .sort((a, b) => b.score - a.score)
+    .filter(x => x.score >= threshold)
+    .slice(0, topK);
+
+  const resultCard = document.getElementById("resultCard");
+  resultCard.style.display = "block";
+
+  const hitsList = document.getElementById("hitsList");
+  if (scored.length === 0) {
+    hitsList.innerHTML = `<div class="muted">無切片超過相似度門檻 (${threshold})，請嘗試調低 threshold 或換個問法。</div>`;
+    document.getElementById("answerBox").textContent = "檢索結果不足，無法依據知識庫回答。";
+    document.getElementById("promptPreview").textContent = "(無命中上下文)";
+    return;
+  }
+
+  hitsList.innerHTML = scored.map((h, i) => {
+    const pct = Math.max(0, Math.min(100, Math.round(h.score * 100)));
+    return `
+      <div class="hit-card">
+        <div class="hit-head">
+          <span class="hit-src">[${i + 1}] ${h.chunk.source}#${h.chunk.idx}</span>
+          <span class="hit-score">score = ${h.score.toFixed(4)}</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="hit-text">${escapeHtml(h.chunk.text)}</div>
+      </div>
+    `;
+  }).join("");
+
+  const context = scored.map((h, i) => `[${i + 1}] (${h.chunk.source}) ${h.chunk.text}`).join("\n");
+  const prompt = `請嚴格根據以下檢索資料回答問題：\n\n${context}\n\n問題：${q}\n回答：`;
+  document.getElementById("promptPreview").textContent = prompt;
+
+  const url = document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
+  const key = document.getElementById("apiKey").value.trim();
+  const model = document.getElementById("apiModel").value.trim() || "gpt-4o-mini";
+
+  if (url && key) {
+    document.getElementById("genMode").textContent = `LLM API (${model})`;
+    document.getElementById("answerBox").textContent = "正在請求 LLM 生成回答...";
+    try {
+      const resp = await fetch(`${url}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0.2 })
+      });
+      const data = await resp.json();
+      document.getElementById("answerBox").textContent = data.choices?.[0]?.message?.content || JSON.stringify(data);
+    } catch (e) {
+      document.getElementById("answerBox").textContent = `API 請求失敗（${e.message}），已顯示上方檢索切片。`;
+    }
+  } else {
+    document.getElementById("genMode").textContent = "離線抽取模式";
+    const best = scored[0];
+    document.getElementById("answerBox").textContent =
+      `（未設定 LLM API，以下為最相關切片 [1]，餘弦相似度 ${best.score.toFixed(3)}）\n\n${best.chunk.text}`;
+  }
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((el, idx) => {
+    const names = ["query", "docs", "settings"];
+    el.classList.toggle("active", names[idx] === name);
+  });
+  document.querySelectorAll(".panel").forEach(el => el.classList.remove("active"));
+  document.getElementById(`panel-${name}`).classList.add("active");
+}
+
+function resetDocs() {
+  document.getElementById("docsInput").value = DEFAULT_DOCS;
+  rebuildIndex();
+}
+
+function saveApiCfg() {
+  localStorage.setItem("rag_api_url", document.getElementById("apiUrl").value);
+  localStorage.setItem("rag_api_key", document.getElementById("apiKey").value);
+  localStorage.setItem("rag_api_model", document.getElementById("apiModel").value);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("docsInput").value = DEFAULT_DOCS;
+  document.getElementById("apiUrl").value = localStorage.getItem("rag_api_url") || "";
+  document.getElementById("apiKey").value = localStorage.getItem("rag_api_key") || "";
+  document.getElementById("apiModel").value = localStorage.getItem("rag_api_model") || "";
+  rebuildIndex();
+  quickAsk("FAISS 怎麼計算餘弦相似度？nlist 和 nprobe 是什麼？");
+});
+</script>
+</body>
+</html>

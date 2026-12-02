@@ -24,6 +24,13 @@ env/
 tmp/
 faiss_rag_index/
 
+# Android build artifacts
+labs/*/build/
+labs/*/.gradle/
+labs/*/app/build/
+labs/*/dist/
+*.apk
+
 # OS
 .DS_Store
 Thumbs.db
