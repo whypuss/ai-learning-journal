@@ -317,8 +317,14 @@ function quickAsk(q) {
 }
 
 async function runSearch() {
-  const q = document.getElementById("queryInput").value.trim();
-  if (!q) return;
+  const inputEl = document.getElementById("queryInput");
+  let q = inputEl.value.trim();
+  if (!q) {
+    q = "FAISS 怎麼計算餘弦相似度？nlist 和 nprobe 是什麼？";
+    inputEl.value = q;
+  }
+  const t0 = performance.now();
+  if (chunks.length === 0) rebuildIndex();
   const topK = parseInt(document.getElementById("rangeTopK").value, 10);
   const threshold = parseFloat(document.getElementById("rangeThreshold").value);
   const qVec = embed(q);
@@ -361,8 +367,9 @@ async function runSearch() {
   const key = document.getElementById("apiKey").value.trim();
   const model = document.getElementById("apiModel").value.trim() || "gpt-4o-mini";
 
+  const elapsed = (performance.now() - t0).toFixed(1);
   if (url && key) {
-    document.getElementById("genMode").textContent = `LLM API (${model})`;
+    document.getElementById("genMode").textContent = `LLM API (${model}) · ${elapsed} ms`;
     document.getElementById("answerBox").textContent = "正在請求 LLM 生成回答...";
     try {
       const resp = await fetch(`${url}/chat/completions`, {
@@ -376,11 +383,12 @@ async function runSearch() {
       document.getElementById("answerBox").textContent = `API 請求失敗（${e.message}），已顯示上方檢索切片。`;
     }
   } else {
-    document.getElementById("genMode").textContent = "離線抽取模式";
+    document.getElementById("genMode").textContent = `離線抽取模式 · ${elapsed} ms`;
     const best = scored[0];
     document.getElementById("answerBox").textContent =
       `（未設定 LLM API，以下為最相關切片 [1]，餘弦相似度 ${best.score.toFixed(3)}）\n\n${best.chunk.text}`;
   }
+  resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function switchTab(name) {
@@ -397,17 +405,24 @@ function resetDocs() {
   rebuildIndex();
 }
 
+function safeGet(k) {
+  try { return localStorage.getItem(k) || ""; } catch (_) { return ""; }
+}
+function safeSet(k, v) {
+  try { localStorage.setItem(k, v); } catch (_) {}
+}
+
 function saveApiCfg() {
-  localStorage.setItem("rag_api_url", document.getElementById("apiUrl").value);
-  localStorage.setItem("rag_api_key", document.getElementById("apiKey").value);
-  localStorage.setItem("rag_api_model", document.getElementById("apiModel").value);
+  safeSet("rag_api_url", document.getElementById("apiUrl").value);
+  safeSet("rag_api_key", document.getElementById("apiKey").value);
+  safeSet("rag_api_model", document.getElementById("apiModel").value);
 }
 
 window.addEventListener("DOMContentLoaded", () => {
   document.getElementById("docsInput").value = DEFAULT_DOCS;
-  document.getElementById("apiUrl").value = localStorage.getItem("rag_api_url") || "";
-  document.getElementById("apiKey").value = localStorage.getItem("rag_api_key") || "";
-  document.getElementById("apiModel").value = localStorage.getItem("rag_api_model") || "";
+  document.getElementById("apiUrl").value = safeGet("rag_api_url");
+  document.getElementById("apiKey").value = safeGet("rag_api_key");
+  document.getElementById("apiModel").value = safeGet("rag_api_model");
   rebuildIndex();
   quickAsk("FAISS 怎麼計算餘弦相似度？nlist 和 nprobe 是什麼？");
 });
