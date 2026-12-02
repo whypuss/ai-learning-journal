@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Secrets & local config
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.keystore
+
+# Vector index / large model artifacts / cache
+*.faiss
+*.index
+*.bin
+*.safetensors
+*.gguf
+.cache/
+tmp/
+faiss_rag_index/
+
+# OS
+.DS_Store
+Thumbs.db
